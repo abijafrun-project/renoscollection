@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import type {
@@ -45,8 +46,11 @@ export interface StoreDatabase {
   newsletterSubscribers: NewsletterSubscriber[];
 }
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "renos-data")
+  : path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "store.json");
+let memoryDbFallback: StoreDatabase | null = null;
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -116,21 +120,34 @@ function buildDefaultDatabase(): StoreDatabase {
 let writeQueue: Promise<void> = Promise.resolve();
 
 async function ensureLocalDb(): Promise<StoreDatabase> {
+  if (memoryDbFallback) return memoryDbFallback;
   try {
     const raw = await fs.readFile(DATA_FILE, "utf8");
-    return JSON.parse(raw) as StoreDatabase;
+    const parsed = JSON.parse(raw) as StoreDatabase;
+    memoryDbFallback = parsed;
+    return parsed;
   } catch {
     const fresh = buildDefaultDatabase();
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(DATA_FILE, JSON.stringify(fresh, null, 2), "utf8");
+    memoryDbFallback = fresh;
+    try {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      await fs.writeFile(DATA_FILE, JSON.stringify(fresh, null, 2), "utf8");
+    } catch {
+      // Read-only filesystem fallback: keep in-memory database
+    }
     return fresh;
   }
 }
 
 async function saveLocalDb(db: StoreDatabase): Promise<void> {
+  memoryDbFallback = db;
   writeQueue = writeQueue.then(async () => {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(DATA_FILE, JSON.stringify(db, null, 2), "utf8");
+    try {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      await fs.writeFile(DATA_FILE, JSON.stringify(db, null, 2), "utf8");
+    } catch {
+      // Read-only filesystem fallback: state remains in memoryDbFallback
+    }
   });
   await writeQueue;
 }
