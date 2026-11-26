@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-ivory: #f8f5ef;
+  --bg-cream: #efe8dc;
+  --border-beige: #d8c9b6;
+  --text-charcoal: #292724;
+  --accent-gold: #b59a70;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #f8f5ef;
+  color: #292724;
+}
+
+body {
+  background-color: #f8f5ef;
+  color: #292724;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Luxury editorial horizontal scroll hide */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle architectural focus rings */
+*:focus-visible {
+  outline: 1.5px solid #b59a70;
+  outline-offset: 2px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
